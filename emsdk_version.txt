@@ -1,0 +1,4 @@
+# Versão do Emscripten fixada para a PHASE 01
+# Ver docs/TOOLCHAIN.md §1 — atualizar aqui + .github/workflows/build.yml
+# ao mesmo tempo.  O CI faz cache por esta string.
+3.1.68

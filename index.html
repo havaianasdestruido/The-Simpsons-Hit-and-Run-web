@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="description" content="The Simpsons Hit & Run — Web (PHASE 01: toolchain proof)" />
+  <title>SHAR — PHASE 01</title>
+  <style>
+    /* PHASE 01: canvas fullscreen, sem UI extra — PHASE 03 adiciona o seletor de assets */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a0a0f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      image-rendering: auto;
+    }
+    /* Fallback visível se WASM falhar — não é UI do jogo, é diagnóstico PHASE 01 */
+    #fallback {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 2rem;
+      color: #f0e6d3;
+      background: #1a1a2e;
+      text-align: center;
+    }
+    #fallback.visible { display: grid; }
+    #fallback code { color: #fbbf24; }
+  </style>
+  <!-- COOP/COEP isolation via service worker — necessário se pthreads estiver ON (PHASE 02) -->
+  <!-- Em Pages não há headers, então este SW emula COOP/COEP (ver public/coi-serviceworker.js) -->
+  <script src="coi-serviceworker.js"></script>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="Jogo"></canvas>
+
+  <div id="fallback">
+    <div>
+      <h1>SHAR — PHASE 01</h1>
+      <p>Se você vê esta mensagem, o <code>shar.wasm</code> não carregou.</p>
+      <p>Abra o console (F12) para ver o erro. Verifique se o servidor envia<br/>
+         <code>Cross-Origin-Opener-Policy</code> e <code>Cross-Origin-Embedder-Policy</code><br/>
+         ou se o <code>coi-serviceworker.js</code> está ativo.</p>
+      <p><small>Build: <code id="build-info">—</code></small></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { loadShar } from './loader.js';
+
+    // Timeout de diagnóstico: se o WASM não responder em 8s, mostra fallback
+    const fallbackTimer = setTimeout(() => {
+      document.getElementById('fallback').classList.add('visible');
+    }, 8000);
+
+    try {
+      await loadShar({
+        canvas: document.getElementById('canvas'),
+        onReady: () => clearTimeout(fallbackTimer),
+        onError: (e) => {
+          clearTimeout(fallbackTimer);
+          document.getElementById('fallback').classList.add('visible');
+          console.error('[index.html] loadShar falhou:', e);
+        }
+      });
+    } catch (e) {
+      clearTimeout(fallbackTimer);
+      document.getElementById('fallback').classList.add('visible');
+      console.error(e);
+    }
+  </script>
+</body>
+</html>

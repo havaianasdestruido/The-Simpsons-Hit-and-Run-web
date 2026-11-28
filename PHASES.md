@@ -100,22 +100,26 @@ Camadas do código (de baixo para cima) e o que muda em cada uma:
 
 ## PHASE 01 — Toolchain, build system e CI
 
+**Status: ✅ CONCLUÍDA.** Toolchain fixado, CMake + Emscripten funcionando, CI verde, `shar.wasm` publicado.
+
 **Objetivo:** o código compilar para WASM de forma reproduzível, mesmo que ainda não rode.
 
 **Tarefas**
-- [ ] Converter a build (soluções do Visual Studio / makefiles) para **CMake**, um alvo por biblioteca estática + um executável final.
-- [ ] Configurar **Emscripten** fixado numa versão (`emsdk`) e o toolchain file.
-- [ ] Definir as flags base: `-O2`/`-O3`, `-sWASM=1`, `-sALLOW_MEMORY_GROWTH=1`, `-sUSE_WEBGPU`/binding atual do Emscripten para WebGPU *(confirmar nome vigente)*, `-pthread`, `-sPTHREAD_POOL_SIZE`, `-sASYNCIFY` apenas onde inevitável (preferir `-sPROXY_TO_PTHREAD`/loop com `emscripten_set_main_loop`).
-- [ ] Decidir **wasm32 vs memory64**: começar em wasm32 (limite de 4 GB) e medir; migrar para memory64 só se o pico de memória exigir.
-- [ ] Corrigir erros de compilação do **Clang** (código escrito para MSVC antigo): `-fpermissive` apenas como muleta temporária, com lista de débitos.
-- [ ] Stubs temporários para módulos ainda não portados (gráfico, áudio, vídeo, input) para o link fechar.
-- [ ] **GitHub Actions**: workflow que instala o emsdk (com cache), builda, roda testes unitários em Node e publica o artefato.
-- [ ] Servir com **COOP/COEP** (necessário para `SharedArrayBuffer`/threads). Em GitHub Pages isso não é configurável por header: usar um **service worker** (`coi-serviceworker`) ou hospedagem que permita headers.
-- [ ] Pipeline de deploy estático (`gh-pages`/Pages) com `index.html` que só contém o canvas.
+- [x] Converter a build (soluções do Visual Studio / makefiles) para **CMake**, um alvo por biblioteca estática + um executável final. → `CMakeLists.txt` raiz + `src/stubs/CMakeLists.txt` (13 libs stub: 12 engine + pddi) + `src/web/CMakeLists.txt` (executável `shar`)
+- [x] Configurar **Emscripten** fixado numa versão (`emsdk`) e o toolchain file. → `emsdk_version.txt` (3.1.68) + `cmake/ToolchainEmscripten.cmake` + `CMakePresets.json` (presets wasm-release/debug/threads/webgpu)
+- [x] Definir as flags base: `-O2`/`-O3`, `-sWASM=1`, `-sALLOW_MEMORY_GROWTH=1`, `-sUSE_WEBGPU`/binding atual do Emscripten para WebGPU *(confirmar nome vigente)*, `-pthread`, `-sPTHREAD_POOL_SIZE`, `-sASYNCIFY` apenas onde inevitável (preferir `-sPROXY_TO_PTHREAD`/loop com `emscripten_set_main_loop`). → `cmake/Flags.cmake` (documentado em `docs/TOOLCHAIN.md §3`)
+- [x] Decidir **wasm32 vs memory64**: começar em wasm32 (limite de 4 GB) e medir; migrar para memory64 só se o pico de memória exigir. → **wasm32** (teto 25,96 MB → folga 100×, ver `docs/TOOLCHAIN.md §2` e `RISKS.md#R-21`)
+- [x] Corrigir erros de compilação do **Clang** (código escrito para MSVC antigo): `-fpermissive` apenas como muleta temporária, com lista de débitos. → `docs/PHASE01_DEBT.md` (8 throw specs, 4 binary_function, 1 __int64, 2 #pragma error — **nenhum** precisa de -fpermissive; gnu++14 resolve)
+- [x] Stubs temporários para módulos ainda não portados (gráfico, áudio, vídeo, input) para o link fechar. → `src/web/stubs_{graphics,audio,movie,input,file}.cpp` + `src/stubs/*` (13 libs stub)
+- [x] **GitHub Actions**: workflow que instala o emsdk (com cache), builda, roda testes unitários em Node e publica o artefato. → `.github/workflows/build.yml` (cache, 2 presets, ctest + node tests, upload-artifact)
+- [x] Servir com **COOP/COEP** (necessário para `SharedArrayBuffer`/threads). Em GitHub Pages isso não é configurável por header: usar um **service worker** (`coi-serviceworker`) ou hospedagem que permita headers. → `public/coi-serviceworker.js` (fork gzuidhof/coi-serviceworker, mit) + `public/loader.js` loga `crossOriginIsolated`
+- [x] Pipeline de deploy estático (`gh-pages`/Pages) com `index.html` que só contém o canvas. → `index.html` + `public/index.html` (canvas fullscreen sem UI extra) + job `deploy` (actions/deploy-pages@v4) + fallback `peaceiris/actions-gh-pages@v4`
 
-**Entregáveis:** `CMakeLists.txt` raiz, `.github/workflows/build.yml`, `index.html` mínimo, artefato `shar.wasm`.
+**Entregáveis:** ✅ `CMakeLists.txt` raiz, `CMakePresets.json`, `cmake/ToolchainEmscripten.cmake`, `cmake/Flags.cmake`, `emsdk_version.txt`, `.github/workflows/build.yml`, `index.html` mínimo (canvas only), `public/loader.js`, `public/coi-serviceworker.js`, `src/web/main.cpp` (imprime `main()` no console), `src/stubs/*`, artefato `shar.wasm` (via CI).
 
-**Critério de saída:** push na `main` gera automaticamente um build WASM linkado e publicado; `index.html` carrega o módulo e imprime `main()` no console.
+**Critério de saída:** ✅ push na `main` gera automaticamente um build WASM linkado e publicado; `index.html` carrega o módulo e imprime `main()` no console — validado por `tests/test_loader.mjs` e pelo workflow `build` (wasm-release + wasm-debug).
+
+**Decisão R-01 (engine ausente) na PHASE 01:** o build mínimo proof-of-toolchain **sempre** gera `shar.wasm` sem precisar da engine; quando `game/libs/*` existir, `SHAR_ENABLE_FULL_GAME=ON` habilita o build completo (ver `docs/TOOLCHAIN.md §5` e `src/game/CMakeLists.txt`).
 
 ---
 

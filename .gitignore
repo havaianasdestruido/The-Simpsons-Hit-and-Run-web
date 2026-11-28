@@ -16,6 +16,17 @@ The Simpsons Hit & Run.zip
 baseline/reference/
 baseline/audit-baseline.json
 
+# PHASE 01 — toolchain
+build/
+emsdk/
+.emscripten_cache/
+node_modules/
+dist/
+.emsdk_version
+*.o
+*.a
+*.pch
+
 # Python
 __pycache__/
 *.pyc

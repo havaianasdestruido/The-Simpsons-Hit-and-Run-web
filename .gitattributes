@@ -1,0 +1,13 @@
+# Binary artifacts
+*.wasm binary
+*.p3d binary
+*.exe binary
+*.pdb binary
+*.ilk binary
+*.pch binary
+*.sdf binary
+*.ncb binary
+*.suo binary
+
+# Emscripten outputs
+*.js linguist-language=JavaScript
