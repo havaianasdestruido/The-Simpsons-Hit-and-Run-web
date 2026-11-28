@@ -10,3 +10,12 @@ game/cd/xbox
 game/libs
 
 The Simpsons Hit & Run.zip
+
+# PHASE 00 — a baseline visual é produzida pelo usuário a partir da cópia
+# legal dele do jogo; nada disso é distribuído pelo repositório.
+baseline/reference/
+baseline/audit-baseline.json
+
+# Python
+__pycache__/
+*.pyc

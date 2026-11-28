@@ -69,20 +69,32 @@ Camadas do código (de baixo para cima) e o que muda em cada uma:
 
 **Objetivo:** entender exatamente o que precisa mudar antes de escrever código.
 
+**Status: ✅ CONCLUÍDA.** Auditoria fechada com números medidos (reproduzíveis por
+`baseline/tools/audit.py`). Ver também o **bloqueio estrutural** em `docs/RISKS.md#R-01`
+(a engine não está no repositório), que precisa ser resolvido antes da PHASE 01.
+
 **Tarefas**
-- [ ] Clonar o repo e documentar a árvore real de diretórios em `docs/ARCHITECTURE.md`.
-- [ ] Listar todas as dependências de plataforma: `windows.h`, `d3d8.h`/`d3d9.h` ou GL, `dsound.h`, `dinput.h`, `winmm`, Bink/`.rmv`, bibliotecas de terceiros.
-- [ ] Listar o que o projeto assume de **MSVC antigo** (VS .NET 2003): `#pragma`, extensões, `for`-scope, templates, STL (STLport?), `typedef` de tipos inteiros.
-- [ ] Identificar premissas de **32 bits e endianness**: ponteiros em `int`, `reinterpret_cast`, structs lidas direto de arquivo, alinhamento.
-- [ ] Inventariar formatos de arquivo: `.rcf` (arquivo de pacote), `.p3d` (Pure3D), áudio (`.rsd` etc.), vídeo (`.rmv`), scripts de missão (`.mfk` etc.), configs.
-- [ ] Mapear o sistema de **threads** (carregamento assíncrono, áudio) e primitivas de sincronização.
-- [ ] Mapear o uso de **memória**: alocadores customizados, heaps, pico de uso estimado.
-- [ ] Criar uma **matriz de risco**: itens que podem inviabilizar o port (ex.: vídeo proprietário, dependência binária sem fonte).
-- [ ] Gerar baseline: build nativo de referência (se possível) com screenshots, vídeo de gameplay e métricas (FPS, RAM, tempo de loading) para comparar depois.
+- [x] Clonar o repo e documentar a árvore real de diretórios em `docs/ARCHITECTURE.md`.
+- [x] Listar todas as dependências de plataforma: `windows.h`, `d3d8.h`/`d3d9.h` ou GL, `dsound.h`, `dinput.h`, `winmm`, Bink/`.rmv`, bibliotecas de terceiros. → `docs/PLATFORM_DEPS.md`
+- [x] Listar o que o projeto assume de **MSVC antigo** (VS .NET 2003): `#pragma`, extensões, `for`-scope, templates, STL (STLport?), `typedef` de tipos inteiros. → `docs/ARCHITECTURE.md §5`
+- [x] Identificar premissas de **32 bits e endianness**: ponteiros em `int`, `reinterpret_cast`, structs lidas direto de arquivo, alinhamento. → `docs/ARCHITECTURE.md §6`
+- [x] Inventariar formatos de arquivo: `.rcf` (arquivo de pacote), `.p3d` (Pure3D), áudio (`.rsd` etc.), vídeo (`.rmv`), scripts de missão (`.mfk` etc.), configs. → `docs/ARCHITECTURE.md §10` (formato `.p3d` validado em 1.784/1.784 arquivos)
+- [x] Mapear o sistema de **threads** (carregamento assíncrono, áudio) e primitivas de sincronização. → `docs/ARCHITECTURE.md §9`
+- [x] Mapear o uso de **memória**: alocadores customizados, heaps, pico de uso estimado. → `docs/ARCHITECTURE.md §8` (teto Win32 release = 25,96 MB)
+- [x] Criar uma **matriz de risco**: itens que podem inviabilizar o port (ex.: vídeo proprietário, dependência binária sem fonte). → `docs/RISKS.md` (22 riscos; R-01 = bloqueante)
+- [x] Gerar baseline: build nativo de referência (se possível) com screenshots, vídeo de gameplay e métricas (FPS, RAM, tempo de loading) para comparar depois. → `baseline/README.md`: **impossível** (§7), com método de baseline visual definido e aprovado para 05/09/10.
 
-**Entregáveis:** `docs/ARCHITECTURE.md`, `docs/PLATFORM_DEPS.md`, `docs/RISKS.md`, pasta `baseline/` com capturas de referência.
+**Entregáveis:** `docs/ARCHITECTURE.md`, `docs/PLATFORM_DEPS.md`, `docs/RISKS.md`, pasta `baseline/` (README + `tools/audit.py`). **Nota:** "capturas de referência" não puderam ser geradas — não existe build executável nesta árvore (`docs/ARCHITECTURE.md §7`).
 
-**Critério de saída:** todas as dependências de plataforma listadas e cada uma com estratégia definida (substituir, emular ou remover).
+**Critério de saída:** ✅ todas as dependências de plataforma listadas e cada uma com estratégia definida (substituir, emular ou remover) em `docs/PLATFORM_DEPS.md`.
+
+### Achados que mudam o plano das fases seguintes
+
+1. **Bloqueio R-01:** `game/libs/*` não existe no repositório. As **12** bibliotecas do include path (`pure3d` — que abriga também `pddi` —, `sim`, `radcore`, `scrooby`, `choreo`, `radmath`, `radcontent`, `poser`, `radscript`, `radsound`, `radmusic`, `radmovie`) estão ausentes, assim como o `radbuild/makefile`. A PHASE 01 **não pode começar** sem uma decisão sobre a origem da engine.
+2. **Sem build de referência:** único executável completo é Xbox/2003; o build Win32 falhou no pré-link e seus `.obj` são inconsistentes com a árvore (99 `.cpp` sem `.obj`, 2 `.obj` sem `.cpp`).
+3. **Assets parciais:** 1.784 `.p3d` do *pipeline* de arte (sem front-end, personagens, carros) e 104 `.mfk` (níveis 1–2); **0** `.rcf`/`.rsd`/`.rmv`.
+4. **Boa notícia de arquitetura:** o jogo **não cria threads** (loading é polling no loop), o uso de STL é mínimo (38 arquivos), não há `#pragma pack`, `__declspec`, `__asm` nem endianness condicional; o teto de heap (25,96 MB) é ~100× menor que o limite do wasm32 → **wasm32 basta, memory64 é desnecessário**.
+5. **Timestep:** o loop usa `elapsed` variável (não há *fixed timestep*, apesar do texto da PHASE 02) e o jogo foi afinado para **30 FPS** → decisão de timestep fica para a PHASE 02 (`RISKS.md#R-09`).
 
 ---
 
