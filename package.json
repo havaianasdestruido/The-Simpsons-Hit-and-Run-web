@@ -1,0 +1,18 @@
+{
+  "name": "shar-web-phase01",
+  "version": "0.1.0",
+  "description": "The Simpsons Hit & Run — Web (PHASE 01 toolchain proof)",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/test_loader.mjs && node tests/test_audit.mjs",
+    "test:cpp": "ctest --preset wasm-release --output-on-failure",
+    "serve": "python3 -m http.server -d public 8000",
+    "build": "emcmake cmake --preset wasm-release && cmake --build build/wasm-release",
+    "build:native": "cmake --preset native-debug && cmake --build build/native-debug"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": ["emscripten", "webassembly", "webgpu"],
+  "license": "MIT"
+}

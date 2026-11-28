@@ -1,0 +1,85 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "wasm-release",
+      "displayName": "Emscripten Release (wasm32, O3)",
+      "description": "Build de produção para o navegador — prova de toolchain da PHASE 01",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm-release",
+      "toolchainFile": "${sourceDir}/cmake/ToolchainEmscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SHAR_WASM": "ON",
+        "SHAR_ENABLE_WEBGPU": "OFF",
+        "SHAR_ENABLE_THREADS": "OFF",
+        "SHAR_ENABLE_FULL_GAME": "OFF",
+        "SHAR_ENABLE_TESTS": "ON"
+      }
+    },
+    {
+      "name": "wasm-debug",
+      "displayName": "Emscripten Debug",
+      "description": "Build de desenvolvimento com DWARF/source maps",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm-debug",
+      "toolchainFile": "${sourceDir}/cmake/ToolchainEmscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SHAR_WASM": "ON",
+        "SHAR_ENABLE_WEBGPU": "OFF",
+        "SHAR_ENABLE_THREADS": "OFF",
+        "SHAR_ENABLE_FULL_GAME": "OFF",
+        "SHAR_ENABLE_TESTS": "ON"
+      }
+    },
+    {
+      "name": "wasm-threads",
+      "displayName": "Emscripten + pthreads (COOP/COEP)",
+      "description": "Variante com SharedArrayBuffer — exige COOP/COEP (service worker)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm-threads",
+      "toolchainFile": "${sourceDir}/cmake/ToolchainEmscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SHAR_WASM": "ON",
+        "SHAR_ENABLE_WEBGPU": "OFF",
+        "SHAR_ENABLE_THREADS": "ON",
+        "SHAR_ENABLE_FULL_GAME": "OFF"
+      }
+    },
+    {
+      "name": "wasm-webgpu",
+      "displayName": "Emscripten + WebGPU",
+      "description": "Variante com -sUSE_WEBGPU=1 (PHASE 04), Chrome latest",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm-webgpu",
+      "toolchainFile": "${sourceDir}/cmake/ToolchainEmscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SHAR_WASM": "ON",
+        "SHAR_ENABLE_WEBGPU": "ON",
+        "SHAR_ENABLE_THREADS": "OFF"
+      }
+    },
+    {
+      "name": "native-debug",
+      "displayName": "Native Debug (clang/gcc)",
+      "description": "Apenas para validar portabilidade: compila o proof mínimo nativamente",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/native-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SHAR_WASM": "OFF",
+        "SHAR_ENABLE_FULL_GAME": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "wasm-release", "configurePreset": "wasm-release" },
+    { "name": "wasm-debug",   "configurePreset": "wasm-debug" },
+    { "name": "wasm-threads", "configurePreset": "wasm-threads" },
+    { "name": "wasm-webgpu",  "configurePreset": "wasm-webgpu" },
+    { "name": "native-debug", "configurePreset": "native-debug" }
+  ]
+}

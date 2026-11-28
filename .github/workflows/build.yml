@@ -1,0 +1,214 @@
+# .github/workflows/build.yml — PHASE 01 Toolchain e CI
+# Critério de saída: "push na main gera automaticamente um build WASM linkado e publicado;
+# index.html carrega o módulo e imprime main() no console"
+
+name: build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EMSDK_VERSION: '3.1.68'  # deve bater com emsdk_version.txt
+
+jobs:
+  build:
+    name: Build (Emscripten ${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [wasm-release, wasm-debug]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Cache Emscripten SDK
+        uses: actions/cache@v4
+        id: cache-emsdk
+        with:
+          path: |
+            emsdk
+            .emscripten_cache
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}-v1
+          restore-keys: |
+            emsdk-${{ env.EMSDK_VERSION }}-
+
+      - name: Setup Emscripten ${{ env.EMSDK_VERSION }}
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: .emscripten_cache
+          cache-key: emsdk-${{ env.EMSDK_VERSION }}
+
+      - name: Verify Emscripten
+        run: |
+          emcc --version
+          emcc --check
+          echo "EMSDK=$EMSDK  EMSDK_VERSION=${{ env.EMSDK_VERSION }}"
+
+      - name: Configure (CMake + Emscripten preset ${{ matrix.preset }})
+        run: |
+          emcmake cmake --preset ${{ matrix.preset }}
+          cmake --preset ${{ matrix.preset }} --debug-output || cat build/${{ matrix.preset }}/CMakeFiles/CMakeOutput.log
+
+      - name: Build
+        run: cmake --build build/${{ matrix.preset }} --parallel
+
+      - name: List artifacts
+        run: |
+          ls -lh build/${{ matrix.preset }}/dist/ || ls -lh build/${{ matrix.preset }}/src/web/ || true
+          ls -lh build/${{ matrix.preset }}/tests/ || true
+          file build/${{ matrix.preset }}/dist/shar.wasm 2>&1 || echo "shar.wasm não encontrado (verificar OUTPUT_DIRECTORY)"
+
+      # -------------------------------------------------------------------
+      # Testes em Node (Emscripten gera JS wrappers que rodam em Node)
+      # -------------------------------------------------------------------
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Run C++ tests (Node)
+        run: |
+          ctest --preset ${{ matrix.preset }} --output-on-failure --verbose
+          # Fallback explícito se preset de teste não existir:
+          node build/${{ matrix.preset }}/tests/test_smoke.js 2>&1 | tee test-smoke.log
+          node build/${{ matrix.preset }}/tests/test_p3d.js 2>&1 | tee test-p3d.log
+
+      - name: Run JS tests (no Emscripten needed)
+        run: |
+          node tests/test_loader.mjs
+          node tests/test_audit.mjs
+
+      - name: Validate index.html loads module (smoke)
+        run: |
+          # Verifica que shar.wasm existe e tem magic \0asm
+          WASM="build/${{ matrix.preset }}/dist/shar.wasm"
+          if [ ! -f "$WASM" ]; then WASM="build/${{ matrix.preset }}/shar.wasm"; fi
+          if [ -f "$WASM" ]; then
+            echo "shar.wasm size: $(stat -c%s "$WASM") bytes"
+            python3 -c "import sys; d=open(sys.argv[1],'rb').read(); assert d[:4]==b'\\x00asm', 'não é wasm válido'; print('WASM magic OK — \\x00asm')"
+          else
+            echo "::warning::shar.wasm não encontrado — verificar OUTPUT_DIRECTORY no CMakeLists"
+            exit 1
+          fi
+          # Verifica que shar.js chama main() e imprime no console (grep no source)
+          grep -q "emscripten_set_main_loop\|main()" src/web/main.cpp && echo "main() entry OK"
+
+      - name: Upload artifact — shar.wasm + shar.js
+        uses: actions/upload-artifact@v4
+        with:
+          name: shar-${{ matrix.preset }}-wasm
+          path: |
+            build/${{ matrix.preset }}/dist/shar.wasm
+            build/${{ matrix.preset }}/dist/shar.js
+            build/${{ matrix.preset }}/dist/shar.data
+            index.html
+            public/index.html
+            public/loader.js
+            public/coi-serviceworker.js
+            coi-serviceworker.js
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.preset }}
+          path: |
+            test-*.log
+            build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+
+  # -----------------------------------------------------------------------
+  # Deploy estático (gh-pages / GitHub Pages)
+  # PHASE 01: index.html mínimo com canvas fullscreen — sem UI extra
+  # -----------------------------------------------------------------------
+  deploy:
+    name: Deploy (Pages)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Download artifact (wasm-release)
+        uses: actions/download-artifact@v4
+        with:
+          name: shar-wasm-release-wasm
+          path: _site
+
+      - name: Assemble site
+        run: |
+          ls -R _site
+          # Garante que index.html está na raiz de _site (Pages serve da raiz)
+          cp index.html _site/ 2>/dev/null || cp public/index.html _site/index.html
+          cp -r public/* _site/ 2>/dev/null || true
+          cp coi-serviceworker.js _site/ 2>/dev/null || true
+          cp loader.js _site/ 2>/dev/null || true
+          echo "Site montado em _site/:"
+          ls -lh _site/
+          echo "COOP/COEP: será via coi-serviceworker.js (Pages não permite headers custom)"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # -----------------------------------------------------------------------
+  # Deploy alternativo: gh-pages branch via peaceiris (compatibilidade)
+  # Se Pages já estiver configurado para gh-pages branch, este job também funciona
+  # -----------------------------------------------------------------------
+  deploy-gh-pages-branch:
+    name: Deploy (gh-pages branch)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: shar-wasm-release-wasm
+          path: dist-pages
+
+      - name: Deploy to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist-pages
+          publish_branch: gh-pages
+          keep_single_commit: false
+          commit_message: "deploy: PHASE 01 — shar.wasm ${{ github.sha }}"

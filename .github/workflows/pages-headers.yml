@@ -1,0 +1,14 @@
+# pages-headers.yml — not needed when using coi-serviceworker,
+# but documents the ideal header config for a self-hosted deployment.
+# GitHub Pages doesn't support custom headers; use Cloudflare Pages _headers or Netlify _headers.
+
+name: headers-doc
+
+on:
+  workflow_dispatch:
+
+jobs:
+  noop:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "This workflow documents headers for a host that supports them. No-op for Pages."
